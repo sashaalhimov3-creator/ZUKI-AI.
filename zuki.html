@@ -1,0 +1,499 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#111218">
+<title>ZUKI AI</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#111218;color:#eee;font-family:Arial,sans-serif}
+button,input,textarea,select{font:inherit}
+button{cursor:pointer;border:0;border-radius:12px;padding:11px 14px;background:#292b36;color:white}
+button:active{opacity:.7}
+header{height:60px;display:flex;align-items:center;justify-content:space-between;padding:0 14px;border-bottom:1px solid #292b36;background:#15161e;position:sticky;top:0;z-index:5}
+.logo{font-size:20px;font-weight:bold;letter-spacing:2px;color:#a88cff}
+.headerBtns{display:flex;gap:7px}
+.headerBtns button{padding:9px 12px}
+main{max-width:850px;margin:auto;padding:14px;padding-bottom:130px}
+#messages{display:flex;flex-direction:column;gap:13px}
+.msg{max-width:95%;padding:13px 15px;border-radius:16px;line-height:1.5;overflow-wrap:anywhere;white-space:pre-wrap}
+.user{align-self:flex-end;background:#5541a0}
+.ai{align-self:flex-start;background:#20222c;border:1px solid #30323e}
+.msg img{max-width:100%;border-radius:10px}
+.msg pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#101116;padding:12px;border-radius:10px;overflow:auto}
+.msg code{color:#d5baff}
+.welcome{text-align:center;margin:75px 0 30px;color:#aaa}
+.welcome h1{color:#a88cff;font-size:34px;margin-bottom:8px}
+.composer{position:fixed;bottom:0;left:0;right:0;background:#15161e;border-top:1px solid #292b36;padding:10px max(12px,env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));z-index:4}
+.composeInner{max-width:850px;margin:auto;display:flex;gap:8px;align-items:flex-end}
+#message{flex:1;resize:none;min-height:46px;max-height:140px;background:#242630;border:1px solid #393b48;color:white;border-radius:14px;padding:13px;outline:none}
+.send{background:#8061df;font-weight:bold;min-width:54px;height:46px}
+.small{font-size:12px;color:#999;margin-top:7px}
+.panel{display:none;max-width:850px;margin:auto;padding:18px}
+.panel.active{display:block}
+.field{margin:14px 0}
+.field label{display:block;margin-bottom:7px;color:#bbb}
+.field input,.field textarea,.field select{width:100%;background:#22242e;color:white;border:1px solid #393b48;border-radius:10px;padding:12px;outline:none}
+.field textarea{min-height:110px;resize:vertical}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.card{background:#1c1e28;border:1px solid #30323e;border-radius:14px;padding:14px;margin:12px 0}
+.menu{display:none;position:fixed;right:10px;top:58px;background:#20222c;border:1px solid #393b48;border-radius:14px;padding:8px;z-index:10;width:220px;box-shadow:0 8px 30px #0009}
+.menu button{display:block;width:100%;text-align:left;background:transparent;margin:2px 0}
+.menu button:hover{background:#343644}
+.fileTop{display:flex;gap:8px;flex-wrap:wrap}
+#fileCode{width:100%;min-height:48vh;background:#101116;color:#d8d8e5;border:1px solid #393b48;border-radius:12px;padding:12px;font-family:monospace;font-size:13px;resize:vertical}
+#fileSelect{background:#242630;color:white;padding:10px;border-radius:10px;border:1px solid #393b48;flex:1;min-width:130px}
+#previewWrap{display:none;margin-top:15px}
+#preview{width:100%;height:55vh;background:white;border:0;border-radius:10px}
+.tag{display:inline-block;padding:5px 9px;border-radius:8px;background:#302b42;color:#c9b7ff;font-size:12px}
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+
+<header>
+ <div class="logo">✦ ZUKI AI</div>
+ <div class="headerBtns">
+  <button onclick="newChat()">＋</button>
+  <button onclick="toggleMenu()">⋮</button>
+ </div>
+</header>
+
+<div class="menu" id="menu">
+ <button onclick="newChat();toggleMenu()">＋ Новый чат</button>
+ <button onclick="setMode('chat')">💬 Обычный чат</button>
+ <button onclick="setMode('programming')">💻 Программирование</button>
+ <button onclick="setMode('photo')">🎨 Создание изображений</button>
+ <button onclick="setMode('vision')">👁 Анализ изображений</button>
+ <button onclick="setMode('minecraft')">⛏ Minecraft / Roblox</button>
+ <button onclick="setMode('security')">🔐 Кибербезопасность</button>
+ <button onclick="showPanel('files')">📁 Мои файлы</button>
+ <button onclick="showPanel('settings')">⚙️ Настройки</button>
+</div>
+
+<main id="chatPanel">
+ <div class="welcome" id="welcome">
+  <h1>ZUKI AI</h1>
+  <div>Твой универсальный ИИ-помощник</div>
+  <p class="small">Напиши, что хочешь сделать</p>
+ </div>
+ <div id="messages"></div>
+</main>
+
+<section class="panel" id="settingsPanel">
+ <h2>⚙️ Настройки</h2>
+ <div class="card">
+  <div class="field">
+   <label>OpenRouter API-ключ</label>
+   <input id="apiKey" type="password" placeholder="sk-or-v1-...">
+  </div>
+  <div class="field">
+   <label>Модель ИИ</label>
+   <input id="model" value="openai/gpt-4o-mini" placeholder="openai/gpt-4o-mini">
+  </div>
+  <div class="field">
+   <label>Системные инструкции ZUKI</label>
+   <textarea id="rules"></textarea>
+  </div>
+  <div class="row">
+   <button onclick="saveSettings()">💾 Сохранить</button>
+   <button onclick="resetRules()">Сбросить инструкции</button>
+  </div>
+  <p class="small">API-ключ хранится в локальном хранилище браузера. Не используй его на чужих устройствах.</p>
+ </div>
+ <button onclick="showPanel('chat')">← Назад в чат</button>
+</section>
+
+<section class="panel" id="filesPanel">
+ <h2>📁 Файлы проекта</h2>
+ <div class="card">
+  <div class="fileTop">
+   <select id="fileSelect" onchange="selectFile()"></select>
+   <button onclick="addBlankFile()">＋ Файл</button>
+  </div>
+  <div class="field">
+   <label>Название файла</label>
+   <input id="fileName" placeholder="index.html">
+  </div>
+  <div class="field">
+   <label>Код файла</label>
+   <textarea id="fileCode" spellcheck="false" placeholder="Здесь появится код..."></textarea>
+  </div>
+  <div class="row">
+   <button onclick="saveEditedFile()">💾 Сохранить</button>
+   <button onclick="copyCurrentFile()">📋 Копировать</button>
+   <button onclick="downloadCurrentFile()">⬇ Скачать</button>
+   <button onclick="previewHTML()">▶ Предпросмотр</button>
+   <button onclick="downloadAllFiles()">⬇ Скачать все</button>
+  </div>
+  <div id="previewWrap">
+   <h3>Предпросмотр</h3>
+   <iframe id="preview" sandbox="allow-scripts"></iframe>
+  </div>
+ </div>
+ <button onclick="showPanel('chat')">← Назад в чат</button>
+</section>
+
+<div class="composer" id="composer">
+ <div class="composeInner">
+  <button onclick="document.getElementById('attach').click()">＋</button>
+  <textarea id="message" placeholder="Напиши ZUKI..." rows="1"></textarea>
+  <button class="send" id="sendBtn" onclick="sendMessage()">➤</button>
+ </div>
+ <div class="small" id="status">Режим: обычный чат</div>
+ <input id="attach" type="file" accept="image/*,.txt,.html,.css,.js,.json" hidden onchange="attachFile(event)">
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+
+const DEFAULT_RULES=`Ты ZUKI AI ULTIMATE — универсальный ИИ-помощник.
+Отвечай на русском и украинском языках, понимай суржик, опечатки и сокращения.
+Отвечай понятно, дружелюбно и по существу.
+Умеешь помогать с программированием, HTML, CSS, JavaScript, Minecraft, Roblox, обучением и творческими задачами.
+Когда просят создать сайт или проект, выдавай полный рабочий код, а не только описание.
+Для файлов проекта используй формат:
+===FILE: index.html===
+\`\`\`html
+полный код
+\`\`\`
+Для дополнительных файлов используй такие же блоки с их именами.
+Если пользователь просит изображение, честно объясняй, подключена ли генерация изображений. Не выдавай описание за готовую картинку.
+Не утверждай, что выполнил действие, если оно не было выполнено.
+Не помогай взламывать чужие аккаунты, устройства или системы.`;
+
+let history=[];
+let mode="chat";
+let busy=false;
+let attached=null;
+let attachedName="";
+let projectFiles={};
+let currentFile="";
+
+function loadSettings(){
+ $("apiKey").value=localStorage.getItem("zuki_key")||"";
+ $("model").value=localStorage.getItem("zuki_model")||"openai/gpt-4o-mini";
+ $("rules").value=localStorage.getItem("zuki_rules")||DEFAULT_RULES;
+}
+
+function saveSettings(){
+ localStorage.setItem("zuki_key",$("apiKey").value.trim());
+ localStorage.setItem("zuki_model",$("model").value.trim());
+ localStorage.setItem("zuki_rules",$("rules").value);
+ $("status").textContent="Настройки сохранены";
+}
+
+function resetRules(){
+ $("rules").value=DEFAULT_RULES;
+ saveSettings();
+}
+
+function toggleMenu(){
+ const m=$("menu");
+ m.style.display=m.style.display==="block"?"none":"block";
+}
+
+function showPanel(name){
+ $("menu").style.display="none";
+ $("chatPanel").style.display=name==="chat"?"block":"none";
+ $("settingsPanel").classList.toggle("active",name==="settings");
+ $("filesPanel").classList.toggle("active",name==="files");
+ $("composer").style.display=name==="chat"?"block":"none";
+}
+
+function setMode(value){
+ mode=value;
+ const names={
+  chat:"обычный чат",
+  programming:"программирование",
+  photo:"создание изображений",
+  vision:"анализ изображений",
+  minecraft:"Minecraft / Roblox",
+  security:"кибербезопасность"
+ };
+ $("status").textContent="Режим: "+names[value];
+ $("menu").style.display="none";
+ showPanel("chat");
+}
+
+function newChat(){
+ history=[];
+ $("messages").innerHTML="";
+ $("welcome").style.display="block";
+ attached=null;
+ attachedName="";
+ $("attach").value="";
+ $("message").value="";
+ $("status").textContent="Новый чат";
+}
+
+function addMessage(role,text){
+ $("welcome").style.display="none";
+ const div=document.createElement("div");
+ div.className="msg "+(role==="user"?"user":"ai");
+ div.textContent=text;
+ $("messages").appendChild(div);
+ window.scrollTo(0,document.body.scrollHeight);
+ return div;
+}
+
+function attachFile(event){
+ const file=event.target.files[0];
+ if(!file)return;
+ if(file.size>5*1024*1024){
+  alert("Файл больше 5 МБ");
+  event.target.value="";
+  return;
+ }
+ attachedName=file.name;
+ const reader=new FileReader();
+ reader.onload=()=>{
+  attached=reader.result;
+  $("status").textContent="Прикреплён файл: "+file.name;
+ };
+ reader.readAsDataURL(file);
+}
+
+function getModePrompt(){
+ const prompts={
+  chat:"",
+  programming:"Помогай с программированием. Если нужен код, давай полный рабочий вариант.",
+  photo:"Режим изображений. Если генерация изображений не подключена, честно сообщи об этом и помоги составить промпт.",
+  vision:"Проанализируй прикреплённое изображение, если модель поддерживает изображения.",
+  minecraft:"Ты помощник по Minecraft и Roblox. Помогай с командами, скриптами и настройками.",
+  security:"Объясняй кибербезопасность и защиту систем. Не помогай взламывать чужие аккаунты и устройства."
+ };
+ return prompts[mode]||"";
+}
+
+function addBlankFile(){
+ const name=prompt("Название файла, например style.css");
+ if(!name)return;
+ projectFiles[name]="";
+ currentFile=name;
+ refreshFileUI();
+}
+
+function refreshFileUI(){
+ const select=$("fileSelect");
+ select.innerHTML="";
+ Object.keys(projectFiles).forEach(name=>{
+  const opt=document.createElement("option");
+  opt.value=name;
+  opt.textContent=name;
+  select.appendChild(opt);
+ });
+ if(currentFile&&projectFiles[currentFile]!==undefined){
+  select.value=currentFile;
+  $("fileName").value=currentFile;
+  $("fileCode").value=projectFiles[currentFile];
+ }else{
+  $("fileName").value="";
+  $("fileCode").value="";
+ }
+}
+
+function selectFile(){
+ saveEditedFile();
+ currentFile=$("fileSelect").value;
+ refreshFileUI();
+}
+
+function saveEditedFile(){
+ if(!currentFile)return;
+ const newName=$("fileName").value.trim()||currentFile;
+ const code=$("fileCode").value;
+ if(newName!==currentFile){
+  delete projectFiles[currentFile];
+  currentFile=newName;
+ }
+ projectFiles[currentFile]=code;
+ refreshFileUI();
+}
+
+async function copyCurrentFile(){
+ saveEditedFile();
+ if(!currentFile)return alert("Сначала выбери файл");
+ try{
+  await navigator.clipboard.writeText(projectFiles[currentFile]);
+  alert("Код скопирован");
+ }catch(e){
+  $("fileCode").select();
+  document.execCommand("copy");
+  alert("Попробуй скопировать выделенный код");
+ }
+}
+
+function downloadText(name,content){
+ const blob=new Blob([content],{type:"text/plain;charset=utf-8"});
+ const url=URL.createObjectURL(blob);
+ const a=document.createElement("a");
+ a.href=url;
+ a.download=name;
+ document.body.appendChild(a);
+ a.click();
+ a.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),1500);
+}
+
+function downloadCurrentFile(){
+ saveEditedFile();
+ if(!currentFile)return alert("Нет файла");
+ downloadText(currentFile,projectFiles[currentFile]);
+}
+
+function downloadAllFiles(){
+ saveEditedFile();
+ const names=Object.keys(projectFiles);
+ if(!names.length)return alert("Нет файлов");
+ names.forEach((name,i)=>{
+  setTimeout(()=>downloadText(name,projectFiles[name]),i*500);
+ });
+}
+
+function previewHTML(){
+ saveEditedFile();
+ let name=currentFile;
+ if(!name||!name.toLowerCase().endsWith(".html")){
+  name=Object.keys(projectFiles).find(n=>n.toLowerCase().endsWith(".html"));
+ }
+ if(!name)return alert("В проекте нет HTML-файла");
+ let html=projectFiles[name];
+ const css=Object.entries(projectFiles)
+  .filter(([n])=>n.toLowerCase().endsWith(".css"))
+  .map(([,v])=>v).join("\n");
+ const js=Object.entries(projectFiles)
+  .filter(([n])=>n.toLowerCase().endsWith(".js"))
+  .map(([,v])=>v).join("\n");
+ if(css)html=html.replace("</head>","<style>"+css+"</style></head>");
+ if(js)html=html.replace("</body>","<script>"+js+"<\/script></body>");
+ $("preview").srcdoc=html;
+ $("previewWrap").style.display="block";
+}
+
+function extractFiles(answer){
+ const found={};
+ const pattern=/===FILE:\s*([^\r\n=]+?)===\s*```([a-zA-Z0-9+#.-]*)\s*([\s\S]*?)```/g;
+ let match;
+ while((match=pattern.exec(answer))!==null){
+  found[match[1].trim()]=match[3].trim();
+ }
+ if(!Object.keys(found).length){
+  const html=answer.match(/```html\s*([\s\S]*?)```/i);
+  if(html)found["index.html"]=html[1].trim();
+  const css=answer.match(/```css\s*([\s\S]*?)```/i);
+  if(css)found["style.css"]=css[1].trim();
+  const js=answer.match(/```javascript\s*([\s\S]*?)```/i)||answer.match(/```js\s*([\s\S]*?)```/i);
+  if(js)found["script.js"]=js[1].trim();
+ }
+ return found;
+}
+
+async function sendMessage(){
+ if(busy)return;
+ const text=$("message").value.trim();
+ if(!text&&!attached)return;
+ const key=localStorage.getItem("zuki_key");
+ if(!key){
+  addMessage("ai","Сначала открой настройки и вставь свой OpenRouter API-ключ.");
+  showPanel("settings");
+  return;
+ }
+ busy=true;
+ $("sendBtn").disabled=true;
+ $("message").disabled=true;
+ const userText=text+(attached?"\n[Прикреплён файл: "+attachedName+"]":"");
+ addMessage("user",userText);
+ $("message").value="";
+ let content=text||"Проанализируй прикреплённый файл.";
+ if(attached){
+  if(attached.startsWith("data:image/")){
+   content=[
+    {type:"text",text:text||"Проанализируй изображение."},
+    {type:"image_url",image_url:{url:attached}}
+   ];
+  }else{
+   try{
+    const raw=atob(attached.split(",")[1]||"");
+    const bytes=Uint8Array.from(raw,c=>c.charCodeAt(0));
+    const fileText=new TextDecoder().decode(bytes);
+    content=(text||"Изучи файл.")+"\n\nСодержимое файла "+attachedName+":\n"+fileText;
+   }catch(e){
+    content=text+"\nФайл: "+attachedName;
+   }
+  }
+ }
+ const historyContent={role:"user",content};
+ history.push(historyContent);
+ attached=null;
+ attachedName="";
+ $("attach").value="";
+ $("status").textContent="ZUKI думает...";
+ const loading=addMessage("ai","Думаю...");
+ try{
+  const system=[
+   localStorage.getItem("zuki_rules")||DEFAULT_RULES,
+   getModePrompt(),
+   "Если создаёшь проект из нескольких файлов, каждый файл обязательно выведи в формате ===FILE: имя=== затем отдельный блок кода. Не пропускай содержимое файлов."
+  ].filter(Boolean).join("\n\n");
+  const response=await fetch("https://openrouter.ai/api/v1/chat/completions",{
+   method:"POST",
+   headers:{
+    "Authorization":"Bearer "+key,
+    "Content-Type":"application/json",
+    "HTTP-Referer":location.href,
+    "X-Title":"ZUKI AI"
+   },
+   body:JSON.stringify({
+    model:localStorage.getItem("zuki_model")||"openai/gpt-4o-mini",
+    messages:[
+     {role:"system",content:system},
+     ...history.slice(-12)
+    ]
+   })
+  });
+  const data=await response.json();
+  if(!response.ok)throw new Error(data.error?.message||"Ошибка API: "+response.status);
+  const answer=data.choices?.[0]?.message?.content;
+  if(!answer)throw new Error("ИИ вернул пустой ответ");
+  loading.textContent=answer;
+  history.push({role:"assistant",content:answer});
+  const files=extractFiles(answer);
+  if(Object.keys(files).length){
+   Object.assign(projectFiles,files);
+   currentFile=Object.keys(files)[0];
+   refreshFileUI();
+   const note=document.createElement("div");
+   note.className="row";
+   const btn=document.createElement("button");
+   btn.textContent="📁 Открыть созданные файлы";
+   btn.onclick=()=>showPanel("files");
+   note.appendChild(btn);
+   loading.appendChild(note);
+  }
+  $("status").textContent="Готово";
+ }catch(error){
+  loading.textContent="Ошибка: "+error.message+"\n\nПроверь API-ключ, модель и подключение к интернету.";
+  $("status").textContent="Ошибка запроса";
+ }finally{
+  busy=false;
+  $("sendBtn").disabled=false;
+  $("message").disabled=false;
+  $("message").focus();
+ }
+}
+
+$("message").addEventListener("keydown",e=>{
+ if(e.key==="Enter"&&!e.shiftKey){
+  e.preventDefault();
+  sendMessage();
+ }
+});
+
+loadSettings();
+refreshFileUI();
+</script>
+</body>
+</html>
